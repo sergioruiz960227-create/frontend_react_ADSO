@@ -7,6 +7,7 @@ import { guardarSesion } from '../servicios/sesionServicio';
 import Badge from './Badge';
 import BarraBusqueda from './BarraBusqueda';
 import CampoFormulario from './CampoFormulario';
+import DisenoPrincipal from './DisenoPrincipal';
 import Encabezado from './Encabezado';
 import Mensaje from './Mensaje';
 import RutaProtegida from './RutaProtegida';
@@ -220,5 +221,32 @@ describe('RutaProtegida', () => {
         guardarSesion('ana', 'token');
         montar();
         expect(screen.getByText('Contenido privado')).toBeInTheDocument();
+    });
+});
+
+describe('DisenoPrincipal', () => {
+    it('sin sesión guardada muestra el diseño con el nombre de usuario vacío', () => {
+        const { container } = render(
+            <MemoryRouter>
+                <DisenoPrincipal titulo="Pantalla de prueba">
+                    <p>Contenido de prueba</p>
+                </DisenoPrincipal>
+            </MemoryRouter>
+        );
+        expect(screen.getByRole('heading', { name: 'Pantalla de prueba', level: 1 })).toBeInTheDocument();
+        expect(screen.getByText('Contenido de prueba')).toBeInTheDocument();
+        expect(container.querySelector('.encabezado-usuario strong')).toBeEmptyDOMElement();
+    });
+
+    it('con sesión guardada muestra el nombre del usuario en el encabezado', () => {
+        guardarSesion('ana', 'token');
+        const { container } = render(
+            <MemoryRouter>
+                <DisenoPrincipal titulo="Pantalla de prueba">
+                    <p>Contenido de prueba</p>
+                </DisenoPrincipal>
+            </MemoryRouter>
+        );
+        expect(container.querySelector('.encabezado-usuario strong')).toHaveTextContent('ana');
     });
 });

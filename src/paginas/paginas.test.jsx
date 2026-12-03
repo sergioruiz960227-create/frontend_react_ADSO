@@ -2,10 +2,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { crearServidorFalso } from '../pruebas/servidorFalso';
-import { obtenerSesion } from '../servicios/sesionServicio';
+import { guardarSesion, obtenerSesion } from '../servicios/sesionServicio';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const ahora = new Date();
@@ -231,6 +231,32 @@ describe('pantalla de usuarios', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Cerrar Sesión' }));
         expect(await screen.findByRole('heading', { name: 'TIENDA NUEVA' })).toBeInTheDocument();
         expect(obtenerSesion()).toBeNull();
+    });
+
+    it('si se sale de la pantalla antes de la respuesta, el resultado se ignora', async () => {
+        guardarSesion('antiguo', 'token');
+        // Un fetch que responde solo cuando la prueba lo decide, con un 401 que normalmente cerraría la sesión
+        let responder;
+        const respuestaTardia = new Promise((resolver) => {
+            responder = resolver;
+        });
+        const fetchFalso = vi.fn(() => respuestaTardia);
+        vi.stubGlobal('fetch', fetchFalso);
+
+        const pantalla = abrir('/usuarios');
+        await vi.waitFor(() => expect(fetchFalso).toHaveBeenCalled());
+        // Se sale de la pantalla antes de que llegue la respuesta del servidor
+        pantalla.unmount();
+        responder(
+            new Response(JSON.stringify({ ok: false, mensaje: 'Token inválido' }), {
+                status: 401,
+                headers: { 'Content-Type': 'application/json' }
+            })
+        );
+        await new Promise((resolver) => setTimeout(resolver, 0));
+
+        // La respuesta tardía se descartó: la sesión sigue guardada
+        expect(obtenerSesion()).not.toBeNull();
     });
 
     it('el botón del menú abre y cierra el menú lateral', async () => {
